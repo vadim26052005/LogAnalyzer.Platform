@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LogAnalyzer Platform</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">LA</div>
+    <div>
+      <h1>LogAnalyzer Platform</h1>
+      <p>Интеграция LogAnalyzer API и API одногруппника</p>
+    </div>
+  </div>
+  <form class="endpoint" id="endpointForm">
+    <label for="platformUrl">Backend платформы</label>
+    <input id="platformUrl" type="url" spellcheck="false">
+    <button type="submit" class="btn ghost">Применить</button>
+  </form>
+</header>
+
+<main>
+  <div id="banner" class="banner hidden" role="alert"></div>
+
+  <!-- Схема интеграции -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Схема интеграции</h2>
+      <button class="btn ghost" id="refreshStatus">Проверить сервисы</button>
+    </div>
+    <div class="flow">
+      <div class="node" id="node-ui">
+        <span class="dot ok"></span>
+        <b>Интерфейс</b>
+        <small>Netlify · этот сайт</small>
+      </div>
+      <div class="edge"><span>GET / POST<br>JSON</span></div>
+      <div class="node" id="node-platform">
+        <span class="dot" id="dot-platform"></span>
+        <b>Платформа</b>
+        <small id="platform-addr">—</small>
+        <em id="platform-msg"></em>
+      </div>
+      <div class="branches">
+        <div class="branch">
+          <div class="edge"><span>1–3. логи, события, отчёт</span></div>
+          <div class="node" id="node-api">
+            <span class="dot" id="dot-logAnalyzer"></span>
+            <b>LogAnalyzer API</b>
+            <small id="addr-logAnalyzer">—</small>
+            <em id="msg-logAnalyzer"></em>
+          </div>
+        </div>
+        <div class="branch">
+          <div class="edge"><span>5. итог анализа</span></div>
+          <div class="node" id="node-partner">
+            <span class="dot" id="dot-partner"></span>
+            <b>API одногруппника</b>
+            <small id="addr-partner">—</small>
+            <em id="msg-partner"></em>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint">Шаг 4 («Анализ и расчёт критичности») выполняет сама платформа: она отбирает события загруженного архива,
+      считает долю ошибок, определяет уровень критичности и формирует сообщение для API одногруппника.</p>
+  </section>
+
+  <div class="grid">
+    <!-- Форма запуска -->
+    <section class="card">
+      <div class="card-head"><h2>Запуск сценария</h2></div>
+      <form id="analyzeForm" class="form">
+        <label>Имя архива
+          <input name="fileName" value="platform_test.zip">
+        </label>
+        <label>Файлы журнала .lgp <small>(через запятую)</small>
+          <input name="lgpFiles" id="lgpFiles">
+        </label>
+        <label>Словарь .lgf
+          <input name="dictionaryFile" value="1Cv8.lgf">
+        </label>
+        <div class="row">
+          <label>Формат отчёта
+            <select name="format">
+              <option value="csv">CSV</option>
+              <option value="json">JSON</option>
+              <option value="html">HTML</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" name="notifyPartner" checked> Передать итог в API одногруппника</label>
+        </div>
+        <div class="row">
+          <button type="submit" class="btn primary" id="runBtn">Запустить интеграцию</button>
+          <button type="button" class="btn ghost" id="badBtn" title="Отправить архив без .lgp, чтобы проверить обработку ошибки">Проверить с ошибкой</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Итог -->
+    <section class="card" id="summaryCard">
+      <div class="card-head"><h2>Результат анализа</h2><span id="severity" class="badge muted">нет данных</span></div>
+      <div class="kpis">
+        <div><span id="k-events">—</span><small>событий</small></div>
+        <div><span id="k-errors">—</span><small>ошибок (E)</small></div>
+        <div><span id="k-warnings">—</span><small>предупреждений</small></div>
+        <div><span id="k-unproc">—</span><small>неразобранных</small></div>
+        <div><span id="k-rate">—</span><small>доля ошибок</small></div>
+      </div>
+      <div class="bar"><i id="rateBar"></i></div>
+      <p id="recommendation" class="reco">Запустите сценарий, чтобы увидеть результат.</p>
+      <div id="partnerResult" class="partner hidden"></div>
+      <div id="downloads" class="downloads hidden"></div>
+    </section>
+  </div>
+
+  <!-- Визуализация шагов -->
+  <section class="card">
+    <div class="card-head"><h2>Ход выполнения</h2><span id="runMeta" class="muted-text"></span></div>
+    <ol id="steps" class="steps"><li class="empty">Шаги появятся после запуска сценария.</li></ol>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Ошибки из журнала</h2></div>
+    <div class="table-wrap">
+      <table id="errorsTable">
+        <thead><tr><th>Дата</th><th>Событие</th><th>Компьютер</th><th>Объект метаданных</th><th>Место</th></tr></thead>
+        <tbody><tr><td colspan="5" class="empty">Нет данных</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Ручные запросы -->
+  <div class="grid">
+    <section class="card">
+      <div class="card-head"><h2>GET: события LogAnalyzer API</h2></div>
+      <form id="eventsForm" class="form inline">
+        <select name="level">
+          <option value="">Все уровни</option>
+          <option value="E">E — ошибки</option>
+          <option value="W">W — предупреждения</option>
+          <option value="I">I — информация</option>
+          <option value="N">N — примечания</option>
+        </select>
+        <input name="search" placeholder="Поиск по событию / метаданным">
+        <button class="btn primary" type="submit">Отправить GET</button>
+      </form>
+      <pre id="eventsOut" class="json">—</pre>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>POST: данные в API одногруппника</h2></div>
+      <form id="partnerForm" class="form">
+        <textarea name="body" rows="7" spellcheck="false">{
+  "source": "LogAnalyzer Platform",
+  "title": "Проверка связи",
+  "message": "Тестовое сообщение от платформы",
+  "severity": "OK"
+}</textarea>
+        <button class="btn primary" type="submit">Отправить POST</button>
+      </form>
+      <pre id="partnerOut" class="json">—</pre>
+    </section>
+  </div>
+</main>
+
+<footer>Воробьев В. М., КТбо4-2 · Практическая работа №6 «Реализация веб-платформы»</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

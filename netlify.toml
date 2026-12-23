@@ -1,0 +1,3 @@
+# Netlify публикует только папку frontend (статический интерфейс)
+[build]
+  publish = "frontend"
